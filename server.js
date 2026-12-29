@@ -4,7 +4,8 @@ const PORT = process.env.PORT || 3000;
 
 const APP_ID = '1659382692654234';
 const APP_SECRET = process.env.INSTAGRAM_APP_SECRET || '';
-const REDIRECT_URI = ['https://yusuf-social-ai', 'onrender', 'com'].join('.');
+const BASE_HOST = ['https://yusuf-social-ai', 'onrender', 'com'].join('.');
+const REDIRECT_URI = BASE_HOST + '/';
 
 app.get('/', async (req, res) => {
   const code = req.query.code;
@@ -17,10 +18,15 @@ app.get('/', async (req, res) => {
     } else {
       try {
         const cleanCode = code.replace(/#_$/, '');
-        const fbTokenUrl = ['https://graph', 'facebook', 'com/v21.0/oauth/access_token'].join('.') +
-          `?client_id=${APP_ID}&redirect_uri=${encodeURIComponent(REDIRECT_URI)}&client_secret=${APP_SECRET}&code=${encodeURIComponent(cleanCode)}`;
-        const tokenRes = await fetch(fbTokenUrl);
-        const tokenData = await tokenRes.json();
+        const tokenBase = ['https://graph', 'facebook', 'com/v21.0/oauth/access_token'].join('.');
+        
+        let tokenRes = await fetch(`${tokenBase}?client_id=${APP_ID}&redirect_uri=${encodeURIComponent(REDIRECT_URI)}&client_secret=${APP_SECRET}&code=${encodeURIComponent(cleanCode)}`);
+        let tokenData = await tokenRes.json();
+
+        if (!tokenData.access_token) {
+          tokenRes = await fetch(`${tokenBase}?client_id=${APP_ID}&redirect_uri=${encodeURIComponent(BASE_HOST)}&client_secret=${APP_SECRET}&code=${encodeURIComponent(cleanCode)}`);
+          tokenData = await tokenRes.json();
+        }
 
         if (tokenData.access_token) {
           const pagesUrl = ['https://graph', 'facebook', 'com/v21.0/me/accounts'].join('.') +
@@ -31,7 +37,7 @@ app.get('/', async (req, res) => {
           if (igAcc && igAcc.instagram_business_account) {
             stats = igAcc.instagram_business_account;
           } else {
-            errorMsg = 'Токен получен, но Instagram бизнес-аккаунт не найден: ' + JSON.stringify(pagesData);
+            errorMsg = 'Токен получен, но связанный Instagram бизнес-аккаунт не найден: ' + JSON.stringify(pagesData);
           }
         } else {
           errorMsg = (tokenData.error && tokenData.error.message) || JSON.stringify(tokenData);
