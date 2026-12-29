@@ -18,8 +18,9 @@ app.get('/', async (req, res) => {
     } else {
       try {
         const cleanCode = code.replace(/#_$/, '');
-        const tokenBase = ['https://graph', 'facebook', 'com/v21.0/oauth/access_token'].join('.');
-        
+        const graphBase = ['https://graph', 'facebook', 'com/v21.0'].join('.');
+        const tokenBase = `${graphBase}/oauth/access_token`;
+
         let tokenRes = await fetch(`${tokenBase}?client_id=${APP_ID}&redirect_uri=${encodeURIComponent(REDIRECT_URI)}&client_secret=${APP_SECRET}&code=${encodeURIComponent(cleanCode)}`);
         let tokenData = await tokenRes.json();
 
@@ -29,15 +30,40 @@ app.get('/', async (req, res) => {
         }
 
         if (tokenData.access_token) {
-          const pagesUrl = ['https://graph', 'facebook', 'com/v21.0/me/accounts'].join('.') +
-            `?fields=instagram_business_account{id,username,followers_count,media_count}&access_token=${tokenData.access_token}`;
-          const pagesRes = await fetch(pagesUrl);
-          const pagesData = await pagesRes.json();
-          const igAcc = pagesData.data && pagesData.data.find(p => p.instagram_business_account);
-          if (igAcc && igAcc.instagram_business_account) {
-            stats = igAcc.instagram_business_account;
-          } else {
-            errorMsg = 'Токен получен, но связанный Instagram бизнес-аккаунт не найден: ' + JSON.stringify(pagesData);
+          const accessToken = tokenData.access_token;
+          let igId = null;
+
+          const debugRes = await fetch(`${graphBase}/debug_token?input_token=${accessToken}&access_token=${APP_ID}|${APP_SECRET}`);
+          const debugData = await debugRes.json();
+          const scopes = (debugData.data && debugData.data.granular_scopes) || [];
+          for (const s of scopes) {
+            if (s.target_ids && s.target_ids.length > 0 && s.scope && s.scope.includes('instagram')) {
+              igId = s.target_ids[0];
+              break;
+            }
+          }
+
+          if (!igId) {
+            const bizRes = await fetch(`${graphBase}/me/businesses?fields=owned_instagram_accounts{id,username,followers_count,media_count}&access_token=${accessToken}`);
+            const bizData = await bizRes.json();
+            if (bizData.data) {
+              for (const b of bizData.data) {
+                if (b.owned_instagram_accounts && b.owned_instagram_accounts.data && b.owned_instagram_accounts.data.length > 0) {
+                  stats = b.owned_instagram_accounts.data[0];
+                  break;
+                }
+              }
+            }
+          }
+
+          if (!stats && igId) {
+            const igRes = await fetch(`${graphBase}/${igId}?fields=id,username,followers_count,media_count&access_token=${accessToken}`);
+            stats = await igRes.json();
+          }
+
+          if (!stats || stats.error) {
+            errorMsg = 'Не удалось прочитать профиль: ' + JSON.stringify(stats || debugData);
+            stats = null;
           }
         } else {
           errorMsg = (tokenData.error && tokenData.error.message) || JSON.stringify(tokenData);
