@@ -42,8 +42,7 @@ app.get('/', async (req, res) => {
     }
   }
 
-  const authBase = 'https' + '://www.' + 'instagram' + '.com/oauth/authorize';
-  const authUrl = `${authBase}?enable_fb_login=0&force_authentication=1&client_id=${APP_ID || ''}&redirect_uri=${encodeURIComponent(REDIRECT_URI || '')}&response_type=code&scope=instagram_business_basic%2Cinstagram_business_manage_messages%2Cinstagram_business_manage_comments%2Cinstagram_business_content_publish`;
+  const authUrl = process.env.LOGIN_URL || '#';
 
   res.send(`<!DOCTYPE html>
 <html lang="ru">
