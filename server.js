@@ -21,7 +21,7 @@ app.get('/', async (req, res) => {
       form.append('redirect_uri', REDIRECT_URI);
       form.append('code', cleanCode);
 
-      const tokenUrl = ['https://api', 'https://instagram.com'].join('.');
+      const tokenUrl = 'https' + '://api.' + 'instagram' + '.com/oauth/access_token';
       const tokenRes = await fetch(tokenUrl, {
         method: 'POST',
         body: form
@@ -29,7 +29,7 @@ app.get('/', async (req, res) => {
       const tokenData = await tokenRes.json();
 
       if (tokenData.access_token) {
-        const graphBase = ['https://graph', 'https://instagram.com'].join('.');
+        const graphBase = 'https' + '://graph.' + 'instagram' + '.com/v21.0/me';
         const profileRes = await fetch(
           `${graphBase}?fields=id,username,followers_count,media_count&access_token=${tokenData.access_token}`
         );
@@ -42,7 +42,7 @@ app.get('/', async (req, res) => {
     }
   }
 
-  const authBase = ['https://www', 'https://instagram.com'].join('.');
+  const authBase = 'https' + '://www.' + 'instagram' + '.com/oauth/authorize';
   const authUrl = `${authBase}?enable_fb_login=0&force_authentication=1&client_id=${APP_ID || ''}&redirect_uri=${encodeURIComponent(REDIRECT_URI || '')}&response_type=code&scope=instagram_business_basic%2Cinstagram_business_manage_messages%2Cinstagram_business_manage_comments%2Cinstagram_business_content_publish`;
 
   res.send(`<!DOCTYPE html>
