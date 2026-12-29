@@ -31,38 +31,26 @@ app.get('/', async (req, res) => {
 
         if (tokenData.access_token) {
           const accessToken = tokenData.access_token;
-          let igId = null;
 
-          const debugRes = await fetch(`${graphBase}/debug_token?input_token=${accessToken}&access_token=${APP_ID}|${APP_SECRET}`);
-          const debugData = await debugRes.json();
-          const scopes = (debugData.data && debugData.data.granular_scopes) || [];
-          for (const s of scopes) {
-            if (s.target_ids && s.target_ids.length > 0 && s.scope && s.scope.includes('instagram')) {
-              igId = s.target_ids[0];
-              break;
-            }
-          }
+          const assignedRes = await fetch(`${graphBase}/me/assigned_instagram_accounts?fields=id,username,followers_count,media_count&access_token=${accessToken}`);
+          const assignedData = await assignedRes.json();
 
-          if (!igId) {
-            const bizRes = await fetch(`${graphBase}/me/businesses?fields=owned_instagram_accounts{id,username,followers_count,media_count}&access_token=${accessToken}`);
-            const bizData = await bizRes.json();
-            if (bizData.data) {
-              for (const b of bizData.data) {
-                if (b.owned_instagram_accounts && b.owned_instagram_accounts.data && b.owned_instagram_accounts.data.length > 0) {
-                  stats = b.owned_instagram_accounts.data[0];
-                  break;
-                }
+          if (assignedData.data && assignedData.data.length > 0) {
+            stats = assignedData.data[0];
+          } else {
+            const meRes = await fetch(`${graphBase}/me?fields=client_business_id&access_token=${accessToken}`);
+            const meData = await meRes.json();
+            if (meData.client_business_id) {
+              const bizIgRes = await fetch(`${graphBase}/${meData.client_business_id}/instagram_accounts?fields=id,username,followers_count,media_count&access_token=${accessToken}`);
+              const bizIgData = await bizIgRes.json();
+              if (bizIgData.data && bizIgData.data.length > 0) {
+                stats = bizIgData.data[0];
               }
             }
           }
 
-          if (!stats && igId) {
-            const igRes = await fetch(`${graphBase}/${igId}?fields=id,username,followers_count,media_count&access_token=${accessToken}`);
-            stats = await igRes.json();
-          }
-
           if (!stats || stats.error) {
-            errorMsg = 'Не удалось прочитать профиль: ' + JSON.stringify(stats || debugData);
+            errorMsg = 'Аккаунт не вернулся в assigned_instagram_accounts. Проверьте статус тестировщика в Meta. Ответ API: ' + JSON.stringify(assignedData);
             stats = null;
           }
         } else {
