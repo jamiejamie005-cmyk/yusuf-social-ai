@@ -13,43 +13,37 @@ app.get('/', async (req, res) => {
 
   if (code) {
     if (!APP_SECRET) {
-      errorMsg = 'В Render (Environment) не добавлен INSTAGRAM_APP_SECRET';
+      errorMsg = 'В Render не добавлен INSTAGRAM_APP_SECRET';
     } else {
       try {
         const cleanCode = code.replace(/#_$/, '');
-        const form = new URLSearchParams();
-        form.append('client_id', APP_ID);
-        form.append('client_secret', APP_SECRET);
-        form.append('grant_type', 'authorization_code');
-        form.append('redirect_uri', REDIRECT_URI);
-        form.append('code', cleanCode);
-
-        const tokenEndpoint = ['https://api', 'instagram', 'com/oauth/access_token'].join('.');
-        const tokenRes = await fetch(tokenEndpoint, { method: 'POST', body: form });
+        const fbTokenUrl = ['https://graph', 'facebook', 'com/v21.0/oauth/access_token'].join('.') +
+          `?client_id=${APP_ID}&redirect_uri=${encodeURIComponent(REDIRECT_URI)}&client_secret=${APP_SECRET}&code=${encodeURIComponent(cleanCode)}`;
+        const tokenRes = await fetch(fbTokenUrl);
         const tokenData = await tokenRes.json();
 
         if (tokenData.access_token) {
-          const meEndpoint = ['https://graph', 'instagram', 'com/v21.0/me'].join('.') + '?fields=id,username,followers_count,media_count&access_token=' + tokenData.access_token;
-          const profileRes = await fetch(meEndpoint);
-          stats = await profileRes.json();
+          const pagesUrl = ['https://graph', 'facebook', 'com/v21.0/me/accounts'].join('.') +
+            `?fields=instagram_business_account{id,username,followers_count,media_count}&access_token=${tokenData.access_token}`;
+          const pagesRes = await fetch(pagesUrl);
+          const pagesData = await pagesRes.json();
+          const igAcc = pagesData.data && pagesData.data.find(p => p.instagram_business_account);
+          if (igAcc && igAcc.instagram_business_account) {
+            stats = igAcc.instagram_business_account;
+          } else {
+            errorMsg = 'Токен получен, но Instagram бизнес-аккаунт не найден: ' + JSON.stringify(pagesData);
+          }
         } else {
-          errorMsg = tokenData.error_message || JSON.stringify(tokenData);
+          errorMsg = (tokenData.error && tokenData.error.message) || JSON.stringify(tokenData);
         }
       } catch (e) {
-        errorMsg = 'Ошибка запроса к Instagram API: ' + e.message;
+        errorMsg = 'Ошибка запроса к Meta API: ' + e.message;
       }
     }
   }
 
-  const igLoginBase = ['https://www', 'instagram', 'com/oauth/authorize'].join('.');
-  const scopes = [
-    'instagram_business_basic',
-    'instagram_business_manage_messages',
-    'instagram_business_manage_comments',
-    'instagram_business_content_publish'
-  ].join('%2C');
-
-  const authUrl = `${igLoginBase}?enable_fb_login=0&force_authentication=1&client_id=${APP_ID}&redirect_uri=${encodeURIComponent(REDIRECT_URI)}&response_type=code&scope=${scopes}`;
+  const fbDialogBase = ['https://www', 'facebook', 'com/v21.0/dialog/oauth'].join('.');
+  const authUrl = `${fbDialogBase}?client_id=${APP_ID}&display=page&extras=${encodeURIComponent('{"setup":{"channel":"IG_API_ONBOARDING"}}')}&redirect_uri=${encodeURIComponent(REDIRECT_URI)}&response_type=code&config_id=1201357418929639`;
 
   res.send(`<!DOCTYPE html>
 <html lang="ru">
