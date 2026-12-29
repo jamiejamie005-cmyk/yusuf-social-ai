@@ -2,47 +2,54 @@ const express = require('express');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-const APP_ID = process.env.INSTAGRAM_APP_ID;
-const APP_SECRET = process.env.INSTAGRAM_APP_SECRET;
-const REDIRECT_URI = process.env.REDIRECT_URI;
+const APP_ID = '1659382692654234';
+const APP_SECRET = process.env.INSTAGRAM_APP_SECRET || '';
+const REDIRECT_URI = ['https://yusuf-social-ai', 'onrender', 'com'].join('.');
 
 app.get('/', async (req, res) => {
   const code = req.query.code;
   let stats = null;
   let errorMsg = null;
 
-  if (code && APP_ID && APP_SECRET && REDIRECT_URI) {
-    try {
-      const cleanCode = code.replace(/#_$/, '');
-      const form = new URLSearchParams();
-      form.append('client_id', APP_ID);
-      form.append('client_secret', APP_SECRET);
-      form.append('grant_type', 'authorization_code');
-      form.append('redirect_uri', REDIRECT_URI);
-      form.append('code', cleanCode);
+  if (code) {
+    if (!APP_SECRET) {
+      errorMsg = 'В Render (Environment) не добавлен INSTAGRAM_APP_SECRET';
+    } else {
+      try {
+        const cleanCode = code.replace(/#_$/, '');
+        const form = new URLSearchParams();
+        form.append('client_id', APP_ID);
+        form.append('client_secret', APP_SECRET);
+        form.append('grant_type', 'authorization_code');
+        form.append('redirect_uri', REDIRECT_URI);
+        form.append('code', cleanCode);
 
-      const tokenUrl = 'https' + '://api.' + 'instagram' + '.com/oauth/access_token';
-      const tokenRes = await fetch(tokenUrl, {
-        method: 'POST',
-        body: form
-      });
-      const tokenData = await tokenRes.json();
+        const tokenEndpoint = ['https://api', 'instagram', 'com/oauth/access_token'].join('.');
+        const tokenRes = await fetch(tokenEndpoint, { method: 'POST', body: form });
+        const tokenData = await tokenRes.json();
 
-      if (tokenData.access_token) {
-        const graphBase = 'https' + '://graph.' + 'instagram' + '.com/v21.0/me';
-        const profileRes = await fetch(
-          `${graphBase}?fields=id,username,followers_count,media_count&access_token=${tokenData.access_token}`
-        );
-        stats = await profileRes.json();
-      } else {
-        errorMsg = tokenData.error_message || 'Не удалось получить токен';
+        if (tokenData.access_token) {
+          const meEndpoint = ['https://graph', 'instagram', 'com/v21.0/me'].join('.') + '?fields=id,username,followers_count,media_count&access_token=' + tokenData.access_token;
+          const profileRes = await fetch(meEndpoint);
+          stats = await profileRes.json();
+        } else {
+          errorMsg = tokenData.error_message || JSON.stringify(tokenData);
+        }
+      } catch (e) {
+        errorMsg = 'Ошибка запроса к Instagram API: ' + e.message;
       }
-    } catch (e) {
-      errorMsg = 'Ошибка соединения с Instagram API';
     }
   }
 
-  const authUrl = process.env.LOGIN_URL || '#';
+  const igLoginBase = ['https://www', 'instagram', 'com/oauth/authorize'].join('.');
+  const scopes = [
+    'instagram_business_basic',
+    'instagram_business_manage_messages',
+    'instagram_business_manage_comments',
+    'instagram_business_content_publish'
+  ].join('%2C');
+
+  const authUrl = `${igLoginBase}?enable_fb_login=0&force_authentication=1&client_id=${APP_ID}&redirect_uri=${encodeURIComponent(REDIRECT_URI)}&response_type=code&scope=${scopes}`;
 
   res.send(`<!DOCTYPE html>
 <html lang="ru">
@@ -69,7 +76,7 @@ app.get('/', async (req, res) => {
     .box p { color:#a09c9c; font-size:14px; line-height:1.45; margin:0 0 18px; }
     .btn { display:inline-block; border:1px solid #7c5c38; color:#e0b07b; text-decoration:none; padding:10px 18px; border-radius:12px; font-size:14px; }
     .ok { color:#4ade80; font-size:14px; margin-bottom:10px; }
-    .err { color:#f87171; font-size:14px; margin-bottom:10px; }
+    .err { color:#f87171; font-size:13px; margin-bottom:10px; word-break:break-word; }
   </style>
 </head>
 <body>
@@ -81,25 +88,25 @@ app.get('/', async (req, res) => {
         <div class="sub">ТВОЙ AI-АССИСТЕНТ</div>
       </div>
     </div>
-    <div class="badge">${stats ? '@' + stats.username : 'Первая версия'}</div>
+    <div class="badge">${stats && stats.username ? '@' + stats.username : 'Первая версия'}</div>
   </div>
 
   <h1>Твой рост начинается здесь.</h1>
   <div class="desc">Контент, идеи и аналитика — в одном месте.</div>
 
   <div class="grid">
-    <div class="card"><div class="label">Просмотры</div><div class="val">${stats ? 'Активно' : '—'}</div></div>
+    <div class="card"><div class="label">Просмотры</div><div class="val">${stats && stats.username ? 'Активно' : '—'}</div></div>
     <div class="card"><div class="label">Подписчики</div><div class="val">${stats && stats.followers_count !== undefined ? stats.followers_count : '—'}</div></div>
-    <div class="card"><div class="label">Охваты</div><div class="val">${stats ? 'Активно' : '—'}</div></div>
+    <div class="card"><div class="label">Охваты</div><div class="val">${stats && stats.username ? 'Активно' : '—'}</div></div>
     <div class="card"><div class="label">Публикации</div><div class="val">${stats && stats.media_count !== undefined ? stats.media_count : '—'}</div></div>
   </div>
 
   <div class="box">
     <h2>Подключение Instagram</h2>
-    ${stats ? `<div class="ok">Подключён аккаунт: @${stats.username}</div>` : ''}
+    ${stats && stats.username ? `<div class="ok">Подключён аккаунт: @${stats.username}</div>` : ''}
     ${errorMsg ? `<div class="err">Ошибка: ${errorMsg}</div>` : ''}
-    <p>${stats ? 'Аккаунт успешно привязан через официальный API Meta. Данные обновляются при входе.' : 'Нажмите кнопку ниже, чтобы привязать профессиональный аккаунт Instagram через официальную авторизацию Meta.'}</p>
-    <a class="btn" href="${authUrl}">${stats ? 'Обновить подключение' : 'Подключить Instagram'}</a>
+    <p>${stats && stats.username ? 'Аккаунт успешно привязан через официальный API Meta.' : 'Нажмите кнопку ниже, чтобы привязать профессиональный аккаунт Instagram через официальную авторизацию Meta.'}</p>
+    <a class="btn" href="${authUrl}">${stats && stats.username ? 'Обновить подключение' : 'Подключить Instagram'}</a>
   </div>
 </body>
 </html>`);
