@@ -65,6 +65,8 @@ app.get('/', async (req, res) => {
   const fbDialogBase = ['https://www', 'facebook', 'com/v21.0/dialog/oauth'].join('.');
   const authUrl = `${fbDialogBase}?client_id=${APP_ID}&display=page&extras=${encodeURIComponent('{"setup":{"channel":"IG_API_ONBOARDING"}}')}&redirect_uri=${encodeURIComponent(REDIRECT_URI)}&response_type=code&config_id=1201357418929639`;
 
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  res.set('Cache-Control', 'no-store');
   res.send(`<!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -102,23 +104,23 @@ app.get('/', async (req, res) => {
         <div class="sub">ТВОЙ AI-АССИСТЕНТ</div>
       </div>
     </div>
-    <div class="badge">${stats && stats.username ? '@' + stats.username : 'Первая версия'}</div>
+    <div class="badge">${stats && stats.username ? '@' + esc(stats.username) : 'Первая версия'}</div>
   </div>
 
   <h1>Твой рост начинается здесь.</h1>
   <div class="desc">Контент, идеи и аналитика — в одном месте.</div>
 
   <div class="grid">
-    <div class="card"><div class="label">Просмотры</div><div class="val">${stats && stats.username ? 'Активно' : '—'}</div></div>
-    <div class="card"><div class="label">Подписчики</div><div class="val">${stats && stats.followers_count !== undefined ? stats.followers_count : '—'}</div></div>
-    <div class="card"><div class="label">Охваты</div><div class="val">${stats && stats.username ? 'Активно' : '—'}</div></div>
-    <div class="card"><div class="label">Публикации</div><div class="val">${stats && stats.media_count !== undefined ? stats.media_count : '—'}</div></div>
+    <div class="card"><div class="label">Просмотры</div><div class="val">${stats && stats.username ? 'Нет данных' : '—'}</div></div>
+    <div class="card"><div class="label">Подписчики</div><div class="val">${stats && stats.followers_count !== undefined ? esc(stats.followers_count) : '—'}</div></div>
+    <div class="card"><div class="label">Охваты</div><div class="val">${stats && stats.username ? 'Нет данных' : '—'}</div></div>
+    <div class="card"><div class="label">Публикации</div><div class="val">${stats && stats.media_count !== undefined ? esc(stats.media_count) : '—'}</div></div>
   </div>
 
   <div class="box">
     <h2>Подключение Instagram</h2>
-    ${stats && stats.username ? `<div class="ok">Подключён аккаунт: @${stats.username}</div>` : ''}
-    ${errorMsg ? `<div class="err">Ошибка: ${errorMsg}</div>` : ''}
+    ${stats && stats.username ? `<div class="ok">Подключён аккаунт: @${esc(stats.username)}</div>` : ''}
+    ${errorMsg ? `<div class="err">Ошибка: ${esc(errorMsg)}</div>` : ''}
     <p>${stats && stats.username ? 'Аккаунт успешно привязан через официальный API Meta.' : 'Нажмите кнопку ниже, чтобы привязать профессиональный аккаунт Instagram через официальную авторизацию Meta.'}</p>
     <a class="btn" href="${authUrl}">${stats && stats.username ? 'Обновить подключение' : 'Подключить Instagram'}</a>
   </div>
